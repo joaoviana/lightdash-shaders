@@ -37,7 +37,7 @@ export interface CameraState {
   distance: number;
 }
 
-export const defaultCamera = (): CameraState => ({ azimuth: 1.15, elevation: 0.42, distance: 0.9 });
+export const defaultCamera = (): CameraState => ({ azimuth: 1.15, elevation: 0.42, distance: 1.25 });
 
 export interface BarsScene {
   drawable: ReturnType<typeof draw>;

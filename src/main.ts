@@ -193,7 +193,7 @@ async function main() {
         metric,
         groupBy,
         weeksBack: Number(weeksInput.value) || 12,
-        limit: 500,
+        limit: 2000,
       });
       const ds = pivot(rows, xDimension.fieldId, metric.fieldId, groupBy?.fieldId);
       await applyDataset(
