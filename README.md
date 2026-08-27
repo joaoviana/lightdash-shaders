@@ -21,14 +21,17 @@ drives one of four visuals:
 
 ```bash
 npm install
-lightdash login https://analytics.lightdash.cloud
+lightdash login https://your-instance.lightdash.cloud
 ```
 
-Auth comes from `LIGHTDASH_API_KEY` if set, otherwise from the PAT the CLI
-stores in `~/.config/lightdash/config.yaml`. The Vite dev server proxies
-`/api` to Lightdash and adds the auth header server side, so the token never
-reaches client code. Server URL and project UUID can be overridden, see
-`.env.example`.
+Instance URL and auth come from `LIGHTDASH_URL` and `LIGHTDASH_API_KEY` if
+set, otherwise from what `lightdash login` stored in
+`~/.config/lightdash/config.yaml`. The Vite dev server proxies `/api` to your
+instance and adds the auth header server side, so the token never reaches
+client code.
+
+The explorer lists your projects in a dropdown. Set `LIGHTDASH_PROJECT_UUID`
+to pick the default. See `.env.example` for all options.
 
 ## Run
 

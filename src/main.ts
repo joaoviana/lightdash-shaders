@@ -13,7 +13,15 @@ import {
   type BarsScene,
   type CameraState,
 } from "./scene3d";
-import { listExplores, getExploreFields, runQuery, type Field } from "./api";
+import {
+  listProjects,
+  listExplores,
+  getExploreFields,
+  runQuery,
+  setProject,
+  DEFAULT_PROJECT_UUID,
+  type Field,
+} from "./api";
 
 const EFFECT_SOURCES: Record<string, string> = {
   pulse: pulseSource,
@@ -23,6 +31,7 @@ const EFFECT_SOURCES: Record<string, string> = {
 
 const hud = document.getElementById("hud")!;
 const statusEl = document.getElementById("status")!;
+const projectSel = document.getElementById("project") as HTMLSelectElement;
 const exploreSel = document.getElementById("explore") as HTMLSelectElement;
 const dimensionSel = document.getElementById("dimension") as HTMLSelectElement;
 const metricSel = document.getElementById("metric") as HTMLSelectElement;
@@ -59,6 +68,10 @@ async function main() {
   let render: (frame: Frame, t: number) => void = () => {};
 
   async function applyDataset(ds: Dataset, sourceLabel: string) {
+    if (!ds.xLabels.length || !ds.series.length) {
+      setStatus("query returned no rows, try a wider date window", true);
+      return;
+    }
     dataset = ds;
     const rows = ds.series.length;
     const cols = ds.xLabels.length;
@@ -208,19 +221,42 @@ async function main() {
     }
   });
 
-  try {
+  async function loadProject(uuid: string) {
+    setProject(uuid);
     setStatus("loading explores…");
-    const explores = await listExplores();
-    exploreSel.innerHTML = "";
-    for (const e of explores) exploreSel.add(new Option(e.label ?? e.name, e.name));
-    const preferred = explores.find((e) => e.name === "users_daily") ?? explores[0];
+    try {
+      const explores = await listExplores();
+      exploreSel.innerHTML = "";
+      for (const e of explores) exploreSel.add(new Option(e.label ?? e.name, e.name));
+      if (explores[0]) {
+        exploreSel.value = explores[0].name;
+        await loadExplore(explores[0].name);
+      } else {
+        setStatus("project has no explores", true);
+      }
+    } catch (err: any) {
+      setStatus(`explores failed: ${err.message}`, true);
+    }
+  }
+
+  projectSel.addEventListener("change", () => loadProject(projectSel.value));
+
+  try {
+    setStatus("loading projects…");
+    const projects = await listProjects();
+    projectSel.innerHTML = "";
+    for (const p of projects) projectSel.add(new Option(p.name, p.projectUuid));
+    const preferred =
+      projects.find((p) => p.projectUuid === DEFAULT_PROJECT_UUID) ?? projects[0];
     if (preferred) {
-      exploreSel.value = preferred.name;
-      await loadExplore(preferred.name);
+      projectSel.value = preferred.projectUuid;
+      await loadProject(preferred.projectUuid);
+    } else {
+      setStatus("no projects visible to this token", true);
     }
   } catch (err: any) {
     setStatus(
-      `API unavailable: ${err.message}\nRun \`lightdash login\` and restart \`npm run dev\`.`,
+      `API unavailable: ${err.message}\nRun \`lightdash login <your instance url>\` and restart \`npm run dev\`.`,
       true
     );
   }

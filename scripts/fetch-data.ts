@@ -9,24 +9,51 @@ import { readFileSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const SERVER_URL = process.env.LIGHTDASH_URL ?? "https://analytics.lightdash.cloud";
-const PROJECT_UUID = process.env.LIGHTDASH_PROJECT_UUID ?? "352eeb91-6881-43a1-aa8b-0c69328ab0f6";
+// load ./.env so the script sees the same config as the Vite dev server
+if (existsSync(".env")) {
+  for (const line of readFileSync(".env", "utf8").split("\n")) {
+    const m = line.match(/^([A-Z_]+)=(.*)$/);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].trim();
+  }
+}
 
-const EXPLORE = "users_daily";
-const DATE_DIMENSION = "users_daily_date_day";
-const METRIC = "users_daily_active_users_7d";
+const EXPLORE = process.env.LIGHTDASH_EXPLORE ?? "users_daily";
+const DATE_DIMENSION = process.env.LIGHTDASH_X_DIMENSION ?? "users_daily_date_day";
+const METRIC = process.env.LIGHTDASH_METRIC ?? "users_daily_active_users_7d";
 const WEEKS_BACK = 12;
 
-function resolveApiKey(): string {
-  if (process.env.LIGHTDASH_API_KEY) return process.env.LIGHTDASH_API_KEY;
+function cliConfig(): { serverUrl?: string; apiKey?: string } {
   const configPath = join(homedir(), ".config", "lightdash", "config.yaml");
-  if (existsSync(configPath)) {
-    const match = readFileSync(configPath, "utf8").match(/apiKey:\s*(\S+)/);
-    if (match) return match[1];
-  }
+  if (!existsSync(configPath)) return {};
+  const raw = readFileSync(configPath, "utf8");
+  return {
+    serverUrl: raw.match(/serverUrl:\s*(\S+)/)?.[1],
+    apiKey: raw.match(/apiKey:\s*(\S+)/)?.[1],
+  };
+}
+
+const cli = cliConfig();
+const SERVER_URL = process.env.LIGHTDASH_URL ?? cli.serverUrl ?? "https://app.lightdash.cloud";
+
+function resolveApiKey(): string {
+  const key = process.env.LIGHTDASH_API_KEY ?? cli.apiKey;
+  if (key) return key;
   throw new Error(
     "No Lightdash API key found. Set LIGHTDASH_API_KEY or run `lightdash login " + SERVER_URL + "`."
   );
+}
+
+async function resolveProjectUuid(apiKey: string): Promise<string> {
+  if (process.env.LIGHTDASH_PROJECT_UUID) return process.env.LIGHTDASH_PROJECT_UUID;
+  const res = await fetch(`${SERVER_URL}/api/v1/org/projects`, {
+    headers: { Authorization: `ApiKey ${apiKey}` },
+  });
+  const body = await res.json();
+  if (!res.ok || body.status === "error" || !body.results?.length) {
+    throw new Error("Could not list projects. Set LIGHTDASH_PROJECT_UUID explicitly.");
+  }
+  console.log(`Using project "${body.results[0].name}" (set LIGHTDASH_PROJECT_UUID to override)`);
+  return body.results[0].projectUuid;
 }
 
 // MetricQuery body for POST /api/v1/projects/:uuid/explores/:exploreId/runQuery
@@ -55,7 +82,8 @@ const metricQuery = {
 
 async function main() {
   const apiKey = resolveApiKey();
-  const url = `${SERVER_URL}/api/v1/projects/${PROJECT_UUID}/explores/${EXPLORE}/runQuery`;
+  const projectUuid = await resolveProjectUuid(apiKey);
+  const url = `${SERVER_URL}/api/v1/projects/${projectUuid}/explores/${EXPLORE}/runQuery`;
   console.log(`POST ${url}`);
 
   const res = await fetch(url, {
@@ -77,7 +105,7 @@ async function main() {
   const values = rows.map((r) => Number(r[METRIC].value.raw));
 
   const out = {
-    title: "Active users (7d) — analytics.lightdash.cloud",
+    title: `${METRIC} · ${new URL(SERVER_URL).host}`,
     metric: METRIC,
     dimension: DATE_DIMENSION,
     fetchedAt: new Date().toISOString(),

@@ -3,8 +3,19 @@
  * (see vite.config.ts) which injects the PAT server-side.
  */
 
-export const PROJECT_UUID =
-  import.meta.env.VITE_LIGHTDASH_PROJECT_UUID ?? "352eeb91-6881-43a1-aa8b-0c69328ab0f6";
+/** Set via LIGHTDASH_PROJECT_UUID, or picked in the UI from listProjects(). */
+export const DEFAULT_PROJECT_UUID: string = import.meta.env.VITE_LIGHTDASH_PROJECT_UUID || "";
+
+let projectUuid = DEFAULT_PROJECT_UUID;
+
+export function setProject(uuid: string) {
+  projectUuid = uuid;
+}
+
+export interface ProjectSummary {
+  projectUuid: string;
+  name: string;
+}
 
 export interface ExploreSummary {
   name: string;
@@ -37,8 +48,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body.results as T;
 }
 
+export function listProjects(): Promise<ProjectSummary[]> {
+  return request(`/org/projects`);
+}
+
 export function listExplores(): Promise<ExploreSummary[]> {
-  return request(`/projects/${PROJECT_UUID}/explores`);
+  return request(`/projects/${projectUuid}/explores`);
 }
 
 interface CompiledField {
@@ -66,7 +81,7 @@ export async function getExploreFields(
   exploreName: string
 ): Promise<{ dimensions: Field[]; metrics: Field[] }> {
   const explore = await request<CompiledExplore>(
-    `/projects/${PROJECT_UUID}/explores/${exploreName}`
+    `/projects/${projectUuid}/explores/${exploreName}`
   );
   const dimensions: Field[] = [];
   const metrics: Field[] = [];
@@ -130,7 +145,7 @@ export async function runQuery(opts: RunQueryOptions): Promise<QueryRow[]> {
     tableCalculations: [],
   };
   const results = await request<{ rows: QueryRow[] }>(
-    `/projects/${PROJECT_UUID}/explores/${opts.exploreName}/runQuery`,
+    `/projects/${projectUuid}/explores/${opts.exploreName}/runQuery`,
     { method: "POST", body: JSON.stringify(body) }
   );
   return results.rows;
