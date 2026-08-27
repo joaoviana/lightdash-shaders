@@ -1,0 +1,25 @@
+{
+  "name": "lightdash-shaders",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Drive WebGPU shaders (vgpu.sh) with live Lightdash metrics",
+  "scripts": {
+    "fetch": "tsx scripts/fetch-data.ts",
+    "render": "tsx scripts/render.ts",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lil-gui": "^0.21.0",
+    "pngjs": "^7.0.0",
+    "vgpu": "^0.3.1"
+  },
+  "devDependencies": {
+    "@types/pngjs": "^6.0.5",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.3"
+  }
+}

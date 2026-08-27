@@ -1,0 +1,6 @@
+node_modules/
+dist/
+out/
+.env
+# query results contain internal metrics — refetch with `npm run fetch`
+public/data/
